@@ -1,18 +1,21 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Building2,
+  Calendar,
+  Check,
   ClipboardCheck,
   Clock,
+  Copy,
   FilePlus2,
   TrendingUp,
 } from "lucide-react";
 import { useCommandCentre } from "@/context/CommandCentreContext";
-import { isInterventionOverdue } from "@/lib/analytics";
+import { formatExecutiveBrief, isInterventionOverdue } from "@/lib/analytics";
 import {
   ConcernStatusBadge,
   InterventionStatusBadge,
@@ -22,6 +25,8 @@ import { DepartmentComparisonChart } from "@/components/charts/DepartmentCompari
 
 export default function InstitutionalOverviewPage() {
   const router = useRouter();
+  const [showCalendarPeaks, setShowCalendarPeaks] = useState(true);
+  const [copiedBrief, setCopiedBrief] = useState(false);
 
   const {
     activeRole,
@@ -52,6 +57,17 @@ export default function InstitutionalOverviewPage() {
   const windowLabel =
     reportingWindow === "6m" ? "Jul–Dec 2026 (6M)" : "Jan–Dec 2026 (12M)";
 
+  const handleCopyBrief = async () => {
+    const text = formatExecutiveBrief(institutionalSummary, topSignalDepartment);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedBrief(true);
+      setTimeout(() => setCopiedBrief(false), 2000);
+    } catch {
+      // Clipboard API unavailable in restricted contexts
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Clean Page Header */}
@@ -69,6 +85,19 @@ export default function InstitutionalOverviewPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleCopyBrief}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-medium text-white ring-1 ring-white/15 transition hover:bg-white/15"
+            title="Copy executive summary to clipboard"
+          >
+            {copiedBrief ? (
+              <Check className="h-3.5 w-3.5 text-[#84E774]" />
+            ) : (
+              <Copy className="h-3.5 w-3.5 text-slate-300" />
+            )}
+            <span>{copiedBrief ? "Brief Copied" : "Copy Brief"}</span>
+          </button>
           <Link
             href="/interventions"
             className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-medium text-white ring-1 ring-white/15 transition hover:bg-white/15"
@@ -243,15 +272,32 @@ export default function InstitutionalOverviewPage() {
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-6">
-          <div className="mb-3">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Institutional Referral &amp; Wait Trend
-            </h2>
-            <p className="text-xs text-slate-500">
-              Monthly referrals (bars) and first-appointment wait days (line)
-            </p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Institutional Referral &amp; Wait Trend
+              </h2>
+              <p className="text-xs text-slate-500">
+                Monthly referrals (bars) and first-appointment wait days (line)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCalendarPeaks((p) => !p)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                showCalendarPeaks
+                  ? "border-teal-200 bg-teal-50 text-teal-800"
+                  : "border-slate-200 bg-white text-slate-500"
+              }`}
+            >
+              <Calendar className="h-3 w-3" />
+              Calendar Peaks
+            </button>
           </div>
-          <InstitutionalTrendChart data={institutionalMonthlySeries} />
+          <InstitutionalTrendChart
+            data={institutionalMonthlySeries}
+            showCalendarPeaks={showCalendarPeaks}
+          />
         </div>
       </section>
 

@@ -373,6 +373,8 @@ export const INITIAL_INTERVENTIONS: Intervention[] = [
     createdAt: "2026-11-18",
     updatedAt: "2026-12-08",
     createdByRole: "registrar",
+    estimatedMonthlySlots: 16,
+    workflowRef: "SN-WB-2026-001",
     progressNotes: [
       {
         id: "note-101",
@@ -426,6 +428,8 @@ export const INITIAL_INTERVENTIONS: Intervention[] = [
     createdAt: "2026-11-20",
     updatedAt: "2026-11-20",
     createdByRole: "registrar",
+    estimatedMonthlySlots: 10,
+    workflowRef: "SN-WB-2026-002",
     progressNotes: [
       {
         id: "note-201",
@@ -463,6 +467,8 @@ export const INITIAL_INTERVENTIONS: Intervention[] = [
     createdAt: "2026-11-10",
     updatedAt: "2026-12-10",
     createdByRole: "registrar",
+    estimatedMonthlySlots: 12,
+    workflowRef: "SN-WB-2026-003",
     progressNotes: [
       {
         id: "note-301",
@@ -507,6 +513,8 @@ export const INITIAL_INTERVENTIONS: Intervention[] = [
     createdAt: "2026-10-28",
     updatedAt: "2026-11-29",
     createdByRole: "registrar",
+    estimatedMonthlySlots: 8,
+    workflowRef: "SN-WB-2026-004",
     progressNotes: [
       {
         id: "note-401",

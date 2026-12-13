@@ -133,6 +133,21 @@ export interface InterventionHistoryEntry {
   details: string;
 }
 
+export interface AcademicMilestone {
+  period: string;
+  periodLabel: string;
+  label: string;
+  shortLabel: string;
+}
+
+export interface InterventionImpactEstimate {
+  currentWaitDays: number;
+  projectedWaitDays: number;
+  estimatedDaysReduced: number;
+  addedMonthlySlots: number;
+  capacityReliefPct: number;
+}
+
 export interface Intervention {
   id: string;
   departmentId: string;
@@ -147,6 +162,8 @@ export interface Intervention {
   createdAt: string; // YYYY-MM-DD
   updatedAt: string; // YYYY-MM-DD
   createdByRole: RoleId;
+  estimatedMonthlySlots?: number;
+  workflowRef?: string;
   progressNotes: ProgressNote[];
   history: InterventionHistoryEntry[];
 }
@@ -160,4 +177,5 @@ export interface CreateInterventionInput {
   ownerRole: string;
   priority: InterventionPriority;
   targetDate: string;
+  estimatedMonthlySlots?: number;
 }

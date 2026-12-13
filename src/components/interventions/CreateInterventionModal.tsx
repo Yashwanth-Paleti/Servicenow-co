@@ -2,9 +2,10 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, FilePlus2, Sparkles, X } from "lucide-react";
+import { AlertCircle, Clock, FilePlus2, Sparkles, X } from "lucide-react";
 import { useCommandCentre } from "@/context/CommandCentreContext";
-import { SUPPORT_TEAM_OWNERS } from "@/lib/constants";
+import { CAPACITY_LEVER_PRESETS, SUPPORT_TEAM_OWNERS } from "@/lib/constants";
+import { estimateInterventionImpact } from "@/lib/analytics";
 import { validateInterventionInput, type ValidationErrors } from "@/lib/validation";
 import { ConcernStatusBadge } from "@/components/ui/StatusBadge";
 import type { InterventionPriority } from "@/types/wellbeing";
@@ -35,12 +36,22 @@ function ModalFormBody({
   const [customOwnerRole, setCustomOwnerRole] = useState("");
   const [priority, setPriority] = useState<InterventionPriority>("High");
   const [targetDate, setTargetDate] = useState("2026-12-28");
+  const [addedMonthlySlots, setAddedMonthlySlots] = useState<number>(16);
   const [errors, setErrors] = useState<ValidationErrors>({});
 
   const selectedSummary = useMemo(
     () => departmentSummaries.find((s) => s.department.id === departmentId),
     [departmentSummaries, departmentId],
   );
+
+  const impactEstimate = useMemo(() => {
+    if (!selectedSummary) return null;
+    return estimateInterventionImpact(
+      selectedSummary.latestMonthReferrals,
+      selectedSummary.latestWaitDays,
+      addedMonthlySlots,
+    );
+  }, [selectedSummary, addedMonthlySlots]);
 
   const resolvedOwner = useMemo(() => {
     if (ownerKey === "dean" && selectedSummary) {
@@ -93,6 +104,7 @@ function ModalFormBody({
       ownerRole: resolvedOwner.ownerRole,
       priority,
       targetDate,
+      estimatedMonthlySlots: addedMonthlySlots,
     };
     const result = validateInterventionInput(input, validDepartmentIds);
     setErrors(result.errors);
@@ -325,6 +337,48 @@ function ModalFormBody({
         </div>
       )}
       {errors.ownerName && <p className="text-xs text-rose-700">{errors.ownerName}</p>}
+
+      {/* Capacity Relief & Wait-Time Planning Estimate */}
+      <div className="rounded-xl border border-teal-200/80 bg-teal-50/60 p-3.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 font-semibold text-teal-950">
+            <Clock className="h-3.5 w-3.5 text-teal-700" />
+            Capacity Relief Planning Estimate
+          </span>
+          <select
+            aria-label="Select support capacity lever"
+            value={addedMonthlySlots}
+            onChange={(e) => setAddedMonthlySlots(Number(e.target.value))}
+            className="rounded-lg border border-teal-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 focus:border-teal-600 focus:outline-none"
+          >
+            {CAPACITY_LEVER_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.slots}>
+                {preset.label} (+{preset.slots} slots/mo)
+              </option>
+            ))}
+            <option value={0}>No added capacity (review only)</option>
+          </select>
+        </div>
+        {impactEstimate && addedMonthlySlots > 0 ? (
+          <p className="mt-2 text-slate-700">
+            Estimated wait-time relief for {selectedSummary?.department.code}:{" "}
+            <span className="font-semibold text-slate-900">
+              {impactEstimate.currentWaitDays}d → ~{impactEstimate.projectedWaitDays}d
+            </span>{" "}
+            ({impactEstimate.estimatedDaysReduced > 0
+              ? `-${impactEstimate.estimatedDaysReduced}d`
+              : "maintained"}
+            , +{impactEstimate.capacityReliefPct}% monthly triage capacity).{" "}
+            <span className="text-[11px] text-slate-500">
+              Illustrative planning estimate only.
+            </span>
+          </p>
+        ) : (
+          <p className="mt-2 text-slate-500">
+            Select a department and capacity lever to preview estimated wait-time relief.
+          </p>
+        )}
+      </div>
 
       <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
         <button

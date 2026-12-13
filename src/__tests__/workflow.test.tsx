@@ -83,11 +83,14 @@ describe("Registrar Command Centre End-to-End Workflow", () => {
         ownerRole: "Dean, Engineering & Computing",
         priority: "High",
         targetDate: "2026-12-28",
+        estimatedMonthlySlots: 16,
       });
       createdId = created.id;
     });
 
     expect(createdId).toBe("INT-2026-005");
+    expect(latestCtx.interventions[0]?.workflowRef).toBe("SN-WB-2026-005");
+    expect(latestCtx.interventions[0]?.estimatedMonthlySlots).toBe(16);
     expect(latestCtx.institutionalSummary.activeInterventionsCount).toBe(4);
     expect(
       latestCtx.departmentSummaries.find((s) => s.department.id === "dept-eng")
@@ -126,6 +129,15 @@ describe("Registrar Command Centre End-to-End Workflow", () => {
 
     expect(latestCtx.institutionalSummary.activeInterventionsCount).toBe(3);
     expect(latestCtx.institutionalSummary.completedInterventionsCount).toBe(2);
+
+    // 4b. Escalate overdue INT-2026-002 and verify SLA reminder history
+    act(() => {
+      latestCtx.escalateIntervention("INT-2026-002");
+    });
+    const escalated = latestCtx.interventions.find((i) => i.id === "INT-2026-002");
+    expect(
+      escalated?.history.some((h) => h.action === "Dispatched SLA Reminder"),
+    ).toBe(true);
 
     // 5. Reset Demo Data and confirm restoration to baseline
     act(() => {

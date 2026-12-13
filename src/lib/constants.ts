@@ -1,4 +1,11 @@
-import type { ConcernStatus, InterventionPriority, InterventionStatus, RoleId, UserPersona } from "@/types/wellbeing";
+import type {
+  AcademicMilestone,
+  ConcernStatus,
+  InterventionPriority,
+  InterventionStatus,
+  RoleId,
+  UserPersona,
+} from "@/types/wellbeing";
 
 export const APP_TITLE = "Registrar Command Centre";
 export const CHALLENGE_TRACK_LABEL = "ServiceNow Virtual Co-Innovation Day • Track 05";
@@ -150,4 +157,48 @@ export const SUPPORT_TEAM_OWNERS = [
   "Academic Registry & Mitigating Circumstances Office",
   "Postgraduate & Research Support Hub",
   "Clinical Placement Liaison Team",
+] as const;
+
+export const ACADEMIC_CALENDAR_MILESTONES: AcademicMilestone[] = [
+  {
+    period: "2026-09",
+    periodLabel: "Sep 2026",
+    label: "Autumn Intake & Transition",
+    shortLabel: "Intake",
+  },
+  {
+    period: "2026-10",
+    periodLabel: "Oct 2026",
+    label: "Midterm Assessment Peak",
+    shortLabel: "Midterms",
+  },
+  {
+    period: "2026-11",
+    periodLabel: "Nov 2026",
+    label: "Lab & Clinical Deadlines",
+    shortLabel: "Deadlines",
+  },
+];
+
+export const CAPACITY_LEVER_PRESETS = [
+  {
+    id: "evening-triage",
+    label: "Evening Remote Triage (2x/wk)",
+    slots: 16,
+  },
+  {
+    id: "embedded-desk",
+    label: "Embedded Dept Drop-in Desk",
+    slots: 12,
+  },
+  {
+    id: "assessment-workshops",
+    label: "Pre-Assessment Group Workshops",
+    slots: 10,
+  },
+  {
+    id: "peer-navigation",
+    label: "Peer-Navigation Check-ins",
+    slots: 8,
+  },
 ] as const;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -127,6 +127,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [personaMenuOpen, setPersonaMenuOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (
+        e.key === "/" &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA" &&
+        document.activeElement?.tagName !== "SELECT"
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === "Escape") {
+        setSearchFocused(false);
+        setPersonaMenuOpen(false);
+        setConfirmResetOpen(false);
+        setPrivacyModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const {
     activeRole,
@@ -315,15 +340,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="relative hidden md:block">
                 <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-slate-400" />
                 <input
+                  ref={searchInputRef}
                   type="search"
                   value={quickSearch}
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                   onChange={(e) => setQuickSearch(e.target.value)}
-                  placeholder="Quick jump: department or ID…"
+                  placeholder="Quick jump: dept or ID…"
                   aria-label="Quick search departments or interventions"
-                  className="w-56 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:w-72 focus:border-teal-600 focus:bg-white focus:outline-none transition-all"
+                  className="w-56 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-11 pl-8 text-xs text-slate-900 placeholder:text-slate-400 transition-all focus:w-72 focus:border-teal-600 focus:bg-white focus:outline-none"
                 />
+                {!searchFocused && !quickSearch && (
+                  <kbd className="pointer-events-none absolute top-1.5 right-2 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                    /
+                  </kbd>
+                )}
 
                 {searchFocused && quickSearch.trim().length > 0 && (
                   <div className="absolute right-0 mt-1.5 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">

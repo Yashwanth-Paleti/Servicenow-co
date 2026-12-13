@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { useIsClient } from "@/hooks/useIsClient";
 import {
   Bar,
   CartesianGrid,
@@ -14,13 +13,19 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useIsClient } from "@/hooks/useIsClient";
+import { ACADEMIC_CALENDAR_MILESTONES } from "@/lib/constants";
 import type { InstitutionalMonthlyPoint } from "@/types/wellbeing";
 
 interface InstitutionalTrendChartProps {
   data: InstitutionalMonthlyPoint[];
+  showCalendarPeaks?: boolean;
 }
 
-export function InstitutionalTrendChart({ data }: InstitutionalTrendChartProps) {
+export function InstitutionalTrendChart({
+  data,
+  showCalendarPeaks = true,
+}: InstitutionalTrendChartProps) {
   const mounted = useIsClient();
 
   if (!mounted) {
@@ -31,12 +36,14 @@ export function InstitutionalTrendChart({ data }: InstitutionalTrendChartProps) 
     );
   }
 
+  const visibleLabels = new Set(data.map((d) => d.periodLabel));
+
   return (
     <div className="h-72 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
           data={data}
-          margin={{ top: 10, right: 16, left: -12, bottom: 0 }}
+          margin={{ top: 18, right: 16, left: -12, bottom: 0 }}
         >
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
           <XAxis
@@ -77,12 +84,30 @@ export function InstitutionalTrendChart({ data }: InstitutionalTrendChartProps) 
             contentStyle={{
               backgroundColor: "#ffffff",
               borderColor: "#cbd5e1",
-              borderRadius: "8px",
+              borderRadius: "10px",
               fontSize: "12px",
               boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
             }}
           />
           <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+          {showCalendarPeaks &&
+            ACADEMIC_CALENDAR_MILESTONES.filter((m) =>
+              visibleLabels.has(m.periodLabel),
+            ).map((milestone) => (
+              <ReferenceLine
+                key={milestone.period}
+                yAxisId="left"
+                x={milestone.periodLabel}
+                stroke="#94a3b8"
+                strokeDasharray="3 3"
+                label={{
+                  value: milestone.shortLabel,
+                  position: "top",
+                  fill: "#475569",
+                  fontSize: 10,
+                }}
+              />
+            ))}
           <ReferenceLine
             yAxisId="right"
             y={21}
@@ -99,9 +124,9 @@ export function InstitutionalTrendChart({ data }: InstitutionalTrendChartProps) 
             yAxisId="left"
             dataKey="totalReferrals"
             name="Monthly Referrals (All 12 Depts)"
-            fill="#173058"
+            fill="#032D42"
             radius={[4, 4, 0, 0]}
-            barSize={22}
+            barSize={20}
           />
           <Line
             yAxisId="right"

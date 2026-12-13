@@ -6,6 +6,8 @@ import {
   computeAllDepartmentSummaries,
   computeInstitutionalMonthlySeries,
   computeInstitutionalSummary,
+  estimateInterventionImpact,
+  formatExecutiveBrief,
   getSuggestedReviewAreas,
   isInterventionOverdue,
 } from "@/lib/analytics";
@@ -105,5 +107,28 @@ describe("Wellbeing Analytics & Scenario Coherence", () => {
   it("handles zero-baseline percentage calculation safely", () => {
     expect(calculatePercentChange(10, 0)).toBe(100);
     expect(calculatePercentChange(0, 0)).toBe(0);
+  });
+
+  it("estimates capacity relief and projected wait-time reduction transparently", () => {
+    const est = estimateInterventionImpact(37, 28, 16);
+    expect(est.projectedWaitDays).toBe(20);
+    expect(est.estimatedDaysReduced).toBe(8);
+    expect(est.capacityReliefPct).toBe(43.2);
+
+    const zeroEst = estimateInterventionImpact(37, 28, 0);
+    expect(zeroEst.projectedWaitDays).toBe(28);
+    expect(zeroEst.estimatedDaysReduced).toBe(0);
+  });
+
+  it("formats a concise executive brief matching institutional benchmarks", () => {
+    const summaries = computeAllDepartmentSummaries(INITIAL_INTERVENTIONS, "12m");
+    const institutional = computeInstitutionalSummary(INITIAL_INTERVENTIONS, summaries);
+    const eng = summaries.find((s) => s.department.id === "dept-eng");
+    const brief = formatExecutiveBrief(institutional, eng);
+
+    expect(brief).toContain("12 departments monitored");
+    expect(brief).toContain("+40.0%");
+    expect(brief).toContain("3.0 weeks");
+    expect(brief).toContain("Engineering & Computing");
   });
 });

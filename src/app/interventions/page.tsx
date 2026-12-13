@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
+  BellRing,
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
+  Clock,
   Edit3,
   FilePlus2,
   History,
@@ -18,7 +20,7 @@ import {
 } from "lucide-react";
 import { useCommandCentre } from "@/context/CommandCentreContext";
 import { SUPPORT_TEAM_OWNERS } from "@/lib/constants";
-import { isInterventionOverdue } from "@/lib/analytics";
+import { estimateInterventionImpact, isInterventionOverdue } from "@/lib/analytics";
 import { validateProgressNote } from "@/lib/validation";
 import {
   InterventionStatusBadge,
@@ -49,6 +51,7 @@ function InterventionTrackingContent() {
     updateInterventionStatus,
     addInterventionNote,
     reassignInterventionOwner,
+    escalateIntervention,
     updateInterventionDetails,
     openCreateModal,
   } = useCommandCentre();
@@ -535,6 +538,11 @@ function InterventionTrackingContent() {
                   <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
                     {drawerIntervention.id}
                   </span>
+                  {drawerIntervention.workflowRef && (
+                    <span className="rounded bg-[#032D42]/8 px-2 py-0.5 font-mono text-[11px] font-medium text-[#032D42]">
+                      {drawerIntervention.workflowRef}
+                    </span>
+                  )}
                   <PriorityBadge priority={drawerIntervention.priority} />
                   <InterventionStatusBadge
                     status={drawerIntervention.status}
@@ -655,6 +663,49 @@ function InterventionTrackingContent() {
                 )}
                 <span>Target: {drawerIntervention.targetDate}</span>
               </div>
+
+              {isInterventionOverdue(drawerIntervention) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-950">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-rose-700" />
+                    <span>
+                      Target date passed ({drawerIntervention.targetDate}). Follow up with{" "}
+                      <span className="font-semibold">{drawerIntervention.ownerName}</span>.
+                    </span>
+                  </div>
+                  {activeRole !== "vc" && (
+                    <button
+                      type="button"
+                      onClick={() => escalateIntervention(drawerIntervention.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-800"
+                    >
+                      <BellRing className="h-3.5 w-3.5" />
+                      Send SLA Reminder
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {drawerDepartment &&
+                typeof drawerIntervention.estimatedMonthlySlots === "number" &&
+                drawerIntervention.estimatedMonthlySlots > 0 && (() => {
+                  const est = estimateInterventionImpact(
+                    drawerDepartment.latestMonthReferrals,
+                    drawerDepartment.latestWaitDays,
+                    drawerIntervention.estimatedMonthlySlots,
+                  );
+                  return (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-teal-200/80 bg-teal-50/60 px-3.5 py-2.5 text-xs text-teal-950">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <Clock className="h-3.5 w-3.5 text-teal-700" />
+                        Capacity Lever: +{est.addedMonthlySlots} slots/mo
+                      </span>
+                      <span className="font-semibold tabular-nums">
+                        Est. wait relief: {est.currentWaitDays}d → ~{est.projectedWaitDays}d
+                      </span>
+                    </div>
+                  );
+                })()}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl bg-slate-50 p-3.5 text-xs">

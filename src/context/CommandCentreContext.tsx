@@ -197,6 +197,7 @@ interface CommandCentreContextValue {
   ) => void;
   addInterventionNote: (id: string, content: string) => void;
   reassignInterventionOwner: (id: string, ownerName: string, ownerRole: string) => void;
+  escalateIntervention: (id: string) => void;
   updateInterventionDetails: (
     id: string,
     updates: Partial<
@@ -318,6 +319,8 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
         createdAt: today,
         updatedAt: today,
         createdByRole: activeRole,
+        estimatedMonthlySlots: input.estimatedMonthlySlots,
+        workflowRef: newId.replace("INT-", "SN-WB-"),
         progressNotes: [
           {
             id: `note-${Date.now()}`,
@@ -472,6 +475,50 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
     [currentActorLabel, currentActorRoleLabel, showFeedback],
   );
 
+  const escalateIntervention = useCallback(
+    (id: string) => {
+      const today = getTodayIso();
+      let ownerNotified = "assigned owner";
+      updatePersistedState((prev) => ({
+        ...prev,
+        interventions: prev.interventions.map((inv) => {
+          if (inv.id !== id) return inv;
+          ownerNotified = inv.ownerName;
+          return {
+            ...inv,
+            updatedAt: today,
+            progressNotes: [
+              ...inv.progressNotes,
+              {
+                id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                authorName: currentActorLabel,
+                authorRole: currentActorRoleLabel,
+                createdAt: today,
+                content: `Governance follow-up reminder dispatched to ${inv.ownerName} regarding target date ${inv.targetDate}.`,
+                statusSnapshot: inv.status,
+              },
+            ],
+            history: [
+              ...inv.history,
+              {
+                id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                timestamp: today,
+                actor: `${currentActorLabel} (${currentActorRoleLabel})`,
+                action: "Dispatched SLA Reminder",
+                details: `Sent overdue follow-up notification to ${inv.ownerName}.`,
+              },
+            ],
+          };
+        }),
+      }));
+      showFeedback(
+        "info",
+        `Follow-up reminder logged and dispatched to ${ownerNotified} for ${id}.`,
+      );
+    },
+    [currentActorLabel, currentActorRoleLabel, showFeedback],
+  );
+
   const updateInterventionDetails = useCallback(
     (
       id: string,
@@ -584,6 +631,7 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
     updateInterventionStatus,
     addInterventionNote,
     reassignInterventionOwner,
+    escalateIntervention,
     updateInterventionDetails,
     resetDemoData,
     dismissFeedback,

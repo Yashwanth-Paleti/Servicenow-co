@@ -16,6 +16,7 @@ import type {
   InstitutionalMonthlyPoint,
   InstitutionalSummary,
   Intervention,
+  InterventionImpactEstimate,
   MonthlyObservation,
   ReportingWindow,
 } from "@/types/wellbeing";
@@ -339,4 +340,62 @@ export function getSuggestedReviewAreas(summary: DepartmentAnalyticsSummary): st
   }
 
   return areas;
+}
+
+/**
+ * Transparent capacity-relief planning estimate.
+ * Computes illustrative wait-time relief from adding monthly triage slots relative to current monthly referrals.
+ */
+export function estimateInterventionImpact(
+  latestMonthReferrals: number,
+  latestWaitDays: number,
+  addedMonthlySlots: number,
+): InterventionImpactEstimate {
+  const safeSlots = Math.max(0, addedMonthlySlots);
+  const safeReferrals = Math.max(1, latestMonthReferrals);
+  if (safeSlots === 0 || latestWaitDays <= 0) {
+    return {
+      currentWaitDays: latestWaitDays,
+      projectedWaitDays: latestWaitDays,
+      estimatedDaysReduced: 0,
+      addedMonthlySlots: safeSlots,
+      capacityReliefPct: 0,
+    };
+  }
+
+  const ratio = safeReferrals / (safeReferrals + safeSlots);
+  // Floor at 7 days so estimates remain grounded in realistic intake scheduling
+  const projectedWaitDays = Math.max(7, Math.round(latestWaitDays * ratio));
+  const estimatedDaysReduced = Math.max(0, latestWaitDays - projectedWaitDays);
+  const capacityReliefPct = roundToOneDecimal((safeSlots / safeReferrals) * 100);
+
+  return {
+    currentWaitDays: latestWaitDays,
+    projectedWaitDays,
+    estimatedDaysReduced,
+    addedMonthlySlots: safeSlots,
+    capacityReliefPct,
+  };
+}
+
+export function formatExecutiveBrief(
+  summary: InstitutionalSummary,
+  topDepartment: DepartmentAnalyticsSummary | undefined,
+): string {
+  const lines = [
+    "REGISTRAR COMMAND CENTRE — INSTITUTIONAL WELLBEING BRIEF (DEC 2026)",
+    `• Scope: ${summary.totalDepartments} departments monitored (Illustrative Mock Data)`,
+    `• Referral Trend: +${summary.referralChangePct.toFixed(1)}% H2 vs H1 (${summary.currentPeriodReferrals} vs ${summary.baselinePeriodReferrals})`,
+    `• Typical Wait: ${summary.avgWaitWeeks.toFixed(1)} weeks (${summary.avgWaitDays.toFixed(1)} days mean)`,
+    `• Priority Posture: ${summary.priorityReviewCount} Priority Review, ${summary.elevatedWatchCount} Elevated Watch`,
+  ];
+  if (topDepartment) {
+    lines.push(
+      `• Top Signal: ${topDepartment.department.name} (+${topDepartment.referralChangePct.toFixed(1)}%, ${topDepartment.latestWaitDays}d wait, ${topDepartment.activeInterventionCount} active actions)`,
+    );
+  }
+  lines.push(
+    `• Coordinated Actions: ${summary.activeInterventionsCount} active, ${summary.completedInterventionsCount} completed, ${summary.overdueInterventionsCount} overdue`,
+  );
+  return lines.join("\n");
 }

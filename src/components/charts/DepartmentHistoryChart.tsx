@@ -1,30 +1,34 @@
 "use client";
 
 import React from "react";
-import { useIsClient } from "@/hooks/useIsClient";
 import {
   Bar,
   CartesianGrid,
   ComposedChart,
   Legend,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { useIsClient } from "@/hooks/useIsClient";
+import { ACADEMIC_CALENDAR_MILESTONES } from "@/lib/constants";
 import type { InstitutionalMonthlyPoint, MonthlyObservation } from "@/types/wellbeing";
 
 interface DepartmentHistoryChartProps {
   observations: MonthlyObservation[];
   institutionalSeries: InstitutionalMonthlyPoint[];
   departmentName: string;
+  showCalendarPeaks?: boolean;
 }
 
 export function DepartmentHistoryChart({
   observations,
   institutionalSeries,
   departmentName,
+  showCalendarPeaks = true,
 }: DepartmentHistoryChartProps) {
   const mounted = useIsClient();
 
@@ -48,12 +52,14 @@ export function DepartmentHistoryChart({
     );
   }
 
+  const visibleLabels = new Set(mergedData.map((d) => d.periodLabel));
+
   return (
     <div className="h-72 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
           data={mergedData}
-          margin={{ top: 10, right: 16, left: -12, bottom: 0 }}
+          margin={{ top: 18, right: 16, left: -12, bottom: 0 }}
         >
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
           <XAxis
@@ -94,16 +100,34 @@ export function DepartmentHistoryChart({
             contentStyle={{
               backgroundColor: "#ffffff",
               borderColor: "#cbd5e1",
-              borderRadius: "8px",
+              borderRadius: "10px",
               fontSize: "12px",
             }}
           />
           <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+          {showCalendarPeaks &&
+            ACADEMIC_CALENDAR_MILESTONES.filter((m) =>
+              visibleLabels.has(m.periodLabel),
+            ).map((milestone) => (
+              <ReferenceLine
+                key={milestone.period}
+                yAxisId="left"
+                x={milestone.periodLabel}
+                stroke="#94a3b8"
+                strokeDasharray="3 3"
+                label={{
+                  value: milestone.shortLabel,
+                  position: "top",
+                  fill: "#475569",
+                  fontSize: 10,
+                }}
+              />
+            ))}
           <Bar
             yAxisId="left"
             dataKey="referralCount"
             name={`${departmentName} Referrals`}
-            fill="#173058"
+            fill="#032D42"
             radius={[4, 4, 0, 0]}
             barSize={20}
           />
