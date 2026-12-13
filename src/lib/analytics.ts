@@ -13,6 +13,9 @@ import type {
   ConcernStatus,
   Department,
   DepartmentAnalyticsSummary,
+  DepartmentForecast,
+  ForecastPoint,
+  InstitutionalForecastSummary,
   InstitutionalMonthlyPoint,
   InstitutionalSummary,
   Intervention,
@@ -398,4 +401,159 @@ export function formatExecutiveBrief(
     `• Coordinated Actions: ${summary.activeInterventionsCount} active, ${summary.completedInterventionsCount} completed, ${summary.overdueInterventionsCount} overdue`,
   );
   return lines.join("\n");
+}
+
+function getInterventionRealizationWeight(status: Intervention["status"]): number {
+  if (status === "Completed") return 1.0;
+  if (status === "In Progress" || status === "Under Review") return 0.75;
+  return 0.5; // Pending (staged)
+}
+
+/**
+ * Computes an explainable 90-day predictive trajectory per department and institution-wide,
+ * comparing an unaddressed velocity baseline against the effect of active/staged interventions.
+ */
+export function computeInstitutionalForecast(
+  summaries: DepartmentAnalyticsSummary[],
+  interventions: Intervention[],
+  monthlySeries: InstitutionalMonthlyPoint[],
+): InstitutionalForecastSummary {
+  const departmentForecasts: DepartmentForecast[] = summaries.map((s) => {
+    const obs = s.observations;
+    const recentSlice = obs.slice(-4);
+    const firstRecent = recentSlice[0]?.avgWaitDays ?? s.latestWaitDays;
+    const lastRecent = recentSlice[recentSlice.length - 1]?.avgWaitDays ?? s.latestWaitDays;
+    const monthlyWaitVelocity =
+      recentSlice.length > 1
+        ? (lastRecent - firstRecent) / (recentSlice.length - 1)
+        : 0.5;
+
+    // Unaddressed 90-day projection (trailing 3-month velocity * 3 months, bounded cleanly)
+    const unaddressed90dWaitDays = Math.min(
+      36,
+      Math.max(s.latestWaitDays, Math.round(s.latestWaitDays + Math.max(0.5, monthlyWaitVelocity) * 2.5)),
+    );
+
+    const deptInterventions = interventions.filter(
+      (inv) => inv.departmentId === s.department.id,
+    );
+
+    const stagedMonthlySlots = deptInterventions.reduce(
+      (sum, inv) => sum + (inv.estimatedMonthlySlots ?? 10),
+      0,
+    );
+
+    const effectiveMonthlySlots = deptInterventions.reduce((sum, inv) => {
+      const slots = inv.estimatedMonthlySlots ?? 10;
+      return sum + slots * getInterventionRealizationWeight(inv.status);
+    }, 0);
+
+    const impact = estimateInterventionImpact(
+      s.latestMonthReferrals,
+      s.latestWaitDays,
+      Math.round(effectiveMonthlySlots),
+    );
+
+    const hasActiveOrCompleted = deptInterventions.length > 0;
+    const coverageState: DepartmentForecast["coverageState"] =
+      hasActiveOrCompleted
+        ? "mitigated"
+        : s.status === "stable"
+          ? "stable"
+          : "uncovered_risk";
+
+    const forecastReason = hasActiveOrCompleted
+      ? `${deptInterventions.length} action(s) staged (+${stagedMonthlySlots} slots/mo): projected ${s.latestWaitDays}d → ~${impact.projectedWaitDays}d`
+      : s.status === "stable"
+        ? `Within capacity (${s.latestWaitDays}d wait); routine monitoring`
+        : `No active intervention — projected to reach ~${unaddressed90dWaitDays}d within 90 days`;
+
+    return {
+      departmentId: s.department.id,
+      departmentCode: s.department.code,
+      departmentName: s.department.name,
+      deanName: s.department.deanName,
+      status: s.status,
+      latestWaitDays: s.latestWaitDays,
+      unaddressed90dWaitDays,
+      mitigatedWaitDays: impact.projectedWaitDays,
+      estimatedDaysSaved: impact.estimatedDaysReduced,
+      stagedMonthlySlots,
+      coverageState,
+      forecastReason,
+    };
+  });
+
+  const deptCount = Math.max(1, departmentForecasts.length);
+  const baselineWaitDays = roundToOneDecimal(
+    departmentForecasts.reduce((sum, d) => sum + d.latestWaitDays, 0) / deptCount,
+  );
+  const projectedCurrentWaitDays = roundToOneDecimal(
+    departmentForecasts.reduce((sum, d) => sum + d.mitigatedWaitDays, 0) / deptCount,
+  );
+  const waitDaysReduced = roundToOneDecimal(
+    Math.max(0, baselineWaitDays - projectedCurrentWaitDays),
+  );
+  const unaddressed90dWaitDays = roundToOneDecimal(
+    departmentForecasts.reduce((sum, d) => sum + d.unaddressed90dWaitDays, 0) / deptCount,
+  );
+
+  // If interventions continue to cover demand, 90d mitigated wait curves down further toward 14-day target
+  const totalStagedSlots = departmentForecasts.reduce(
+    (sum, d) => sum + d.stagedMonthlySlots,
+    0,
+  );
+  const mitigated90dWaitDays = roundToOneDecimal(
+    Math.max(12, projectedCurrentWaitDays - Math.min(3.5, waitDaysReduced * 0.4)),
+  );
+
+  const uncoveredPriorityCount = departmentForecasts.filter(
+    (d) => d.coverageState === "uncovered_risk" && d.status === "priority_review",
+  ).length;
+  const uncoveredAttentionCount = departmentForecasts.filter(
+    (d) => d.coverageState === "uncovered_risk",
+  ).length;
+  const mitigatedDepartmentsCount = departmentForecasts.filter(
+    (d) => d.coverageState === "mitigated",
+  ).length;
+
+  // Build 6-point trajectory: last 3 historical months (Oct–Dec 2026) + next 3 forecast months (Jan–Mar 2027)
+  const tailHistorical = monthlySeries.slice(-3);
+  const historicalPoints: ForecastPoint[] = tailHistorical.map((pt) => ({
+    period: pt.period,
+    periodLabel: pt.periodLabel,
+    historicalWaitDays: pt.avgWaitDays,
+    unaddressedWaitDays: pt.avgWaitDays,
+    mitigatedWaitDays: pt.avgWaitDays,
+  }));
+
+  const stepUnaddressed = (unaddressed90dWaitDays - baselineWaitDays) / 3;
+  const stepMitigated = (mitigated90dWaitDays - baselineWaitDays) / 3;
+
+  const forecastMonths = [
+    { period: "2027-01", periodLabel: "Jan 2027*" },
+    { period: "2027-02", periodLabel: "Feb 2027*" },
+    { period: "2027-03", periodLabel: "Mar 2027*" },
+  ];
+
+  const futurePoints: ForecastPoint[] = forecastMonths.map((fm, idx) => ({
+    period: fm.period,
+    periodLabel: fm.periodLabel,
+    unaddressedWaitDays: roundToOneDecimal(baselineWaitDays + stepUnaddressed * (idx + 1)),
+    mitigatedWaitDays: roundToOneDecimal(baselineWaitDays + stepMitigated * (idx + 1)),
+  }));
+
+  return {
+    baselineWaitDays,
+    projectedCurrentWaitDays,
+    waitDaysReduced,
+    unaddressed90dWaitDays,
+    mitigated90dWaitDays,
+    totalStagedSlots,
+    uncoveredPriorityCount,
+    uncoveredAttentionCount,
+    mitigatedDepartmentsCount,
+    trajectorySeries: [...historicalPoints, ...futurePoints],
+    departmentForecasts,
+  };
 }

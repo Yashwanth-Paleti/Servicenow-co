@@ -168,6 +168,46 @@ export interface Intervention {
   history: InterventionHistoryEntry[];
 }
 
+export interface ForecastPoint {
+  period: string;
+  periodLabel: string;
+  /** Historical actual/mock wait days (present for historical months) */
+  historicalWaitDays?: number;
+  /** Projected wait days if no further action is taken */
+  unaddressedWaitDays: number;
+  /** Projected wait days accounting for staged/active/completed interventions */
+  mitigatedWaitDays: number;
+}
+
+export interface DepartmentForecast {
+  departmentId: string;
+  departmentCode: string;
+  departmentName: string;
+  deanName: string;
+  status: ConcernStatus;
+  latestWaitDays: number;
+  unaddressed90dWaitDays: number;
+  mitigatedWaitDays: number;
+  estimatedDaysSaved: number;
+  stagedMonthlySlots: number;
+  coverageState: "uncovered_risk" | "mitigated" | "stable";
+  forecastReason: string;
+}
+
+export interface InstitutionalForecastSummary {
+  baselineWaitDays: number;
+  projectedCurrentWaitDays: number;
+  waitDaysReduced: number;
+  unaddressed90dWaitDays: number;
+  mitigated90dWaitDays: number;
+  totalStagedSlots: number;
+  uncoveredPriorityCount: number;
+  uncoveredAttentionCount: number;
+  mitigatedDepartmentsCount: number;
+  trajectorySeries: ForecastPoint[];
+  departmentForecasts: DepartmentForecast[];
+}
+
 export interface CreateInterventionInput {
   departmentId: string;
   title: string;

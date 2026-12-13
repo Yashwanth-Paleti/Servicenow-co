@@ -32,12 +32,16 @@ function DepartmentInvestigationContent() {
     departmentSummaries,
     institutionalSummary,
     institutionalMonthlySeries,
+    forecastSummary,
     interventions,
     openCreateModal,
   } = useCommandCentre();
 
   const summary = departmentSummaries.find(
     (s) => s.department.id === departmentId,
+  );
+  const deptForecast = forecastSummary.departmentForecasts.find(
+    (f) => f.departmentId === departmentId,
   );
 
   if (!summary) {
@@ -173,13 +177,17 @@ function DepartmentInvestigationContent() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-[11px] font-semibold text-slate-500 uppercase">
-            Typical Wait
+            Wait &amp; 90-Day Outlook
           </p>
           <p className="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">
-            {(summary.latestWaitDays / 7).toFixed(1)} wks
+            {deptForecast && deptForecast.estimatedDaysSaved > 0
+              ? `${summary.latestWaitDays}d → ~${deptForecast.mitigatedWaitDays}d`
+              : `${summary.latestWaitDays}d`}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-500">
-            {summary.latestWaitDays} days (vs {institutionalSummary.avgWaitDays.toFixed(0)}d mean)
+            {deptForecast && deptForecast.estimatedDaysSaved > 0
+              ? `Mitigated (-${deptForecast.estimatedDaysSaved}d est.) vs ~${deptForecast.unaddressed90dWaitDays}d unaddressed`
+              : `Unaddressed 90d forecast: ~${deptForecast?.unaddressed90dWaitDays ?? summary.latestWaitDays}d`}
           </p>
         </div>
       </section>

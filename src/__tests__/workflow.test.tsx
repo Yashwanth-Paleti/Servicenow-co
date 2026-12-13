@@ -91,6 +91,10 @@ describe("Registrar Command Centre End-to-End Workflow", () => {
     expect(createdId).toBe("INT-2026-005");
     expect(latestCtx.interventions[0]?.workflowRef).toBe("SN-WB-2026-005");
     expect(latestCtx.interventions[0]?.estimatedMonthlySlots).toBe(16);
+    expect(latestCtx.forecastSummary.uncoveredPriorityCount).toBe(1);
+    expect(latestCtx.forecastSummary.projectedCurrentWaitDays).toBeLessThan(
+      latestCtx.forecastSummary.baselineWaitDays,
+    );
     expect(latestCtx.institutionalSummary.activeInterventionsCount).toBe(4);
     expect(
       latestCtx.departmentSummaries.find((s) => s.department.id === "dept-eng")

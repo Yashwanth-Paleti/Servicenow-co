@@ -4,6 +4,7 @@ import {
   calculatePercentChange,
   classifyDepartmentConcern,
   computeAllDepartmentSummaries,
+  computeInstitutionalForecast,
   computeInstitutionalMonthlySeries,
   computeInstitutionalSummary,
   estimateInterventionImpact,
@@ -130,5 +131,49 @@ describe("Wellbeing Analytics & Scenario Coherence", () => {
     expect(brief).toContain("+40.0%");
     expect(brief).toContain("3.0 weeks");
     expect(brief).toContain("Engineering & Computing");
+  });
+
+  it("computes 90-day forecast showing unaddressed climb vs intervention-mitigated wait reduction", () => {
+    const summaries = computeAllDepartmentSummaries(INITIAL_INTERVENTIONS, "12m");
+    const monthlySeries = computeInstitutionalMonthlySeries(MONTHLY_OBSERVATIONS, "12m");
+    const forecastBefore = computeInstitutionalForecast(
+      summaries,
+      INITIAL_INTERVENTIONS,
+      monthlySeries,
+    );
+
+    expect(forecastBefore.baselineWaitDays).toBe(21);
+    expect(forecastBefore.projectedCurrentWaitDays).toBeLessThan(
+      forecastBefore.baselineWaitDays,
+    );
+    expect(forecastBefore.unaddressed90dWaitDays).toBeGreaterThan(
+      forecastBefore.baselineWaitDays,
+    );
+    expect(forecastBefore.mitigated90dWaitDays).toBeLessThan(
+      forecastBefore.unaddressed90dWaitDays,
+    );
+    expect(forecastBefore.uncoveredPriorityCount).toBe(2); // ENG and PSY
+    expect(forecastBefore.trajectorySeries).toHaveLength(6);
+
+    // Adding an intervention on ENG reduces uncoveredPriorityCount and lowers projected wait
+    const withEngAction = [
+      ...INITIAL_INTERVENTIONS,
+      {
+        ...INITIAL_INTERVENTIONS[0],
+        id: "INT-2026-005",
+        departmentId: "dept-eng",
+        status: "In Progress" as const,
+        estimatedMonthlySlots: 16,
+      },
+    ];
+    const forecastAfter = computeInstitutionalForecast(
+      summaries,
+      withEngAction,
+      monthlySeries,
+    );
+    expect(forecastAfter.uncoveredPriorityCount).toBe(1);
+    expect(forecastAfter.projectedCurrentWaitDays).toBeLessThan(
+      forecastBefore.projectedCurrentWaitDays,
+    );
   });
 });

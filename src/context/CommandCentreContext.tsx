@@ -16,6 +16,7 @@ import {
 } from "@/data/mock-data";
 import {
   computeAllDepartmentSummaries,
+  computeInstitutionalForecast,
   computeInstitutionalMonthlySeries,
   computeInstitutionalSummary,
 } from "@/lib/analytics";
@@ -28,6 +29,7 @@ import { useIsClient } from "@/hooks/useIsClient";
 import type {
   CreateInterventionInput,
   DepartmentAnalyticsSummary,
+  InstitutionalForecastSummary,
   InstitutionalInsight,
   InstitutionalMonthlyPoint,
   InstitutionalSummary,
@@ -184,6 +186,7 @@ interface CommandCentreContextValue {
   departmentSummaries: DepartmentAnalyticsSummary[];
   institutionalSummary: InstitutionalSummary;
   institutionalMonthlySeries: InstitutionalMonthlyPoint[];
+  forecastSummary: InstitutionalForecastSummary;
   recentUpdates: RecentActivityItem[];
   feedback: FeedbackBanner | null;
   setActiveRole: (role: RoleId) => void;
@@ -587,6 +590,21 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
     [reportingWindow],
   );
 
+  const fullYearMonthlySeries = useMemo(
+    () => computeInstitutionalMonthlySeries(MONTHLY_OBSERVATIONS, "12m"),
+    [],
+  );
+
+  const forecastSummary = useMemo(
+    () =>
+      computeInstitutionalForecast(
+        departmentSummaries,
+        interventions,
+        fullYearMonthlySeries,
+      ),
+    [departmentSummaries, interventions, fullYearMonthlySeries],
+  );
+
   const recentUpdates = useMemo<RecentActivityItem[]>(() => {
     const items: RecentActivityItem[] = [];
     for (const inv of interventions) {
@@ -622,6 +640,7 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
     departmentSummaries,
     institutionalSummary,
     institutionalMonthlySeries,
+    forecastSummary,
     recentUpdates,
     feedback,
     setActiveRole,
