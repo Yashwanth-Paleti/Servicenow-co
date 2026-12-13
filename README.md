@@ -14,12 +14,11 @@ A centralized, decision-support web application designed for a mid-sized univers
 - **Vice-Chancellor (Prof. Alistair Thorne):** Reviews institutional-level posture, executive briefing summaries, and active intervention coverage.
 - **Faculty Deans (Departmental Leadership):** Switches into any of the 12 departmental Dean lenses to review department-specific signals, update assigned interventions, and record progress notes.
 
-### Connected 4-Screen Workflow
+### Connected Workflow
 
-1. **Institutional Overview (`/`):** High-level KPI cards (12 departments monitored, +40.0% referral rise, 3.0-week / 21.0-day average wait, live active intervention count), Priority Review callouts ("Where to look first"), 12-month institutional trend chart, clickable department comparison chart, recent signals, and recent intervention updates.
-2. **Department Insights (`/departments` & `/departments/[id]`):** Searchable, filterable, sortable table and comparison chart for all 12 departments with transparent classification thresholds (`Priority Review`, `Elevated Watch`, `Within Capacity`), plus a deep-dive investigation view comparing each department's historical trend against the institutional average and suggesting non-diagnostic areas for human review.
-3. **Create Intervention (`/interventions/new`):** Validated intervention initiation workflow with department pre-selection from investigation pages, optional signal pre-fill, Dean/support-team assignment, priority, and target date.
-4. **Intervention Tracking (`/interventions`):** Master-detail tracking workspace with status summary filters (`Active`, `Pending`, `In Progress / Review`, `Completed`, `Overdue`), inline detail editing, ownership reassignment, status transitions, validated progress notes, and chronological audit history.
+1. **Institutional Overview (`/`):** High-contrast executive header, 3 primary Track 05 scenario KPIs (`+40.0%` referral increase, `12` monitored departments, `3.0 wks` / `21.0 days` typical wait), 2 side-by-side interactive charts (Department-Wise Referral Rise & Institutional Trend), a single focused Priority Signal card ("Where to look first"), and a clickable Recent Institutional Actions table.
+2. **Department Insights (`/departments` & `/departments/[id]`):** 1-click concern-status filter chips, searchable/sortable 12-department table, and a clean investigation view with an instant 12-department switcher, 4 KPIs, Referral Trend Analysis chart, "Why This Department Needs Review" 3-point explanation, institutional baseline bars, and 1-click **Create Intervention** modal trigger.
+3. **Intervention Tracking (`/interventions` & `/interventions/new`):** 4 summary filter cards, full-width searchable table with **inline status updates**, instant **Create Intervention Modal** (`+ New Intervention`), and a fast **Slide-Over Detail Drawer** for inline editing, owner reassignment, progress notes, and chronological audit history.
 
 ---
 
@@ -50,8 +49,9 @@ src/
 │       └── new/page.tsx             # Screen 3: Intervention Creation & validation workflow
 ├── components/
 │   ├── charts/                      # Recharts visualizations (Institutional, Comparison, Dept History)
-│   ├── layout/AppShell.tsx          # Responsive sidebar, header, role switcher, window selector, demo reset
-│   └── ui/                          # Reusable KPI cards, status badges, empty states, privacy banner, toasts
+│   ├── interventions/               # Instant CreateInterventionModal
+│   ├── layout/AppShell.tsx          # 3-item sidebar, single-row header, global quick search, persona menu
+│   └── ui/                          # Status badges, empty states, PrivacyMethodologyModal, toasts
 ├── context/
 │   └── CommandCentreContext.tsx     # Centralized state, localStorage persistence, live selectors
 ├── data/

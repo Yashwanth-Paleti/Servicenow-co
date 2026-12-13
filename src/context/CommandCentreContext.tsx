@@ -208,6 +208,10 @@ interface CommandCentreContextValue {
   ) => void;
   resetDemoData: () => void;
   dismissFeedback: () => void;
+  createModalOpen: boolean;
+  createModalDepartmentId: string;
+  openCreateModal: (departmentId?: string) => void;
+  closeCreateModal: () => void;
 }
 
 const CommandCentreContext = createContext<CommandCentreContextValue | null>(null);
@@ -235,6 +239,17 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
   const { interventions, activeRole, activeDeanDepartmentId, reportingWindow } = state;
 
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createModalDepartmentId, setCreateModalDepartmentId] = useState("");
+
+  const openCreateModal = useCallback((departmentId?: string) => {
+    setCreateModalDepartmentId(departmentId ?? "");
+    setCreateModalOpen(true);
+  }, []);
+
+  const closeCreateModal = useCallback(() => {
+    setCreateModalOpen(false);
+  }, []);
 
   const showFeedback = useCallback((type: "success" | "info", message: string) => {
     setFeedback({
@@ -572,6 +587,10 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
     updateInterventionDetails,
     resetDemoData,
     dismissFeedback,
+    createModalOpen,
+    createModalDepartmentId,
+    openCreateModal,
+    closeCreateModal,
   };
 
   return (

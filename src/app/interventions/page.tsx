@@ -6,14 +6,15 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronRight,
   ClipboardCheck,
-  Clock,
   Edit3,
   FilePlus2,
   History,
   MessageSquarePlus,
   Search,
   UserCog,
+  X,
 } from "lucide-react";
 import { useCommandCentre } from "@/context/CommandCentreContext";
 import { SUPPORT_TEAM_OWNERS } from "@/lib/constants";
@@ -26,11 +27,7 @@ import {
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { InterventionPriority, InterventionStatus } from "@/types/wellbeing";
 
-type FilterStatus =
-  | "all"
-  | "active"
-  | "overdue"
-  | InterventionStatus;
+type FilterStatus = "all" | "active" | "overdue" | InterventionStatus;
 
 const STATUS_OPTIONS: InterventionStatus[] = [
   "Pending",
@@ -53,34 +50,37 @@ function InterventionTrackingContent() {
     addInterventionNote,
     reassignInterventionOwner,
     updateInterventionDetails,
+    openCreateModal,
   } = useCommandCentre();
 
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
   const [departmentFilter, setDepartmentFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [deanFilterOverride, setDeanFilterOverride] = useState<boolean | null>(null);
-  const [manualSelectedId, setManualSelectedId] = useState<string | null>(null);
-
-  const deanOnlyFilter = activeRole === "dean" && (deanFilterOverride ?? true);
-  const selectedId =
-    manualSelectedId ??
-    (selectedParam && interventions.some((i) => i.id === selectedParam)
+  const [deanFilterOverride, setDeanFilterOverride] = useState<boolean | null>(
+    null,
+  );
+  const [drawerInterventionId, setDrawerInterventionId] = useState<
+    string | null
+  >(
+    selectedParam && interventions.some((i) => i.id === selectedParam)
       ? selectedParam
-      : interventions[0]?.id ?? "");
+      : null,
+  );
 
-  // Action states inside detail panel
+  // Drawer action state
   const [noteInput, setNoteInput] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
-  const [statusNote, setStatusNote] = useState("");
   const [activeTab, setActiveTab] = useState<"notes" | "history">("notes");
-
   const [isReassigning, setIsReassigning] = useState(false);
   const [reassignChoice, setReassignChoice] = useState("");
-
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editTargetDate, setEditTargetDate] = useState("");
-  const [editPriority, setEditPriority] = useState<InterventionPriority>("High");
+  const [editPriority, setEditPriority] =
+    useState<InterventionPriority>("High");
+
+  const deanOnlyFilter =
+    activeRole === "dean" && (deanFilterOverride ?? true);
 
   const filteredInterventions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -111,7 +111,8 @@ function InterventionTrackingContent() {
         const dept = departmentSummaries.find(
           (d) => d.department.id === inv.departmentId,
         );
-        const hay = `${inv.id} ${inv.title} ${inv.ownerName} ${inv.concernSummary} ${dept?.department.name ?? ""}`.toLowerCase();
+        const hay =
+          `${inv.id} ${inv.title} ${inv.ownerName} ${inv.concernSummary} ${dept?.department.name ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
@@ -128,25 +129,22 @@ function InterventionTrackingContent() {
     departmentSummaries,
   ]);
 
-  const selectedIntervention = useMemo(() => {
-    return (
-      filteredInterventions.find((i) => i.id === selectedId) ??
-      filteredInterventions[0] ??
-      null
-    );
-  }, [filteredInterventions, selectedId]);
+  const drawerIntervention = useMemo(
+    () => interventions.find((i) => i.id === drawerInterventionId) ?? null,
+    [interventions, drawerInterventionId],
+  );
 
-  const selectedDepartment = useMemo(() => {
-    if (!selectedIntervention) return null;
+  const drawerDepartment = useMemo(() => {
+    if (!drawerIntervention) return null;
     return (
       departmentSummaries.find(
-        (d) => d.department.id === selectedIntervention.departmentId,
+        (d) => d.department.id === drawerIntervention.departmentId,
       ) ?? null
     );
-  }, [selectedIntervention, departmentSummaries]);
+  }, [drawerIntervention, departmentSummaries]);
 
-  const handleSelectIntervention = (id: string) => {
-    setManualSelectedId(id);
+  const openDrawer = (id: string) => {
+    setDrawerInterventionId(id);
     setNoteError(null);
     setIsReassigning(false);
     setIsEditing(false);
@@ -154,35 +152,30 @@ function InterventionTrackingContent() {
 
   const handleAddNote = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedIntervention) return;
+    if (!drawerIntervention) return;
     const err = validateProgressNote(noteInput);
     if (err) {
       setNoteError(err);
       return;
     }
-    addInterventionNote(selectedIntervention.id, noteInput);
+    addInterventionNote(drawerIntervention.id, noteInput);
     setNoteInput("");
     setNoteError(null);
   };
 
-  const handleStatusChange = (newStatus: InterventionStatus) => {
-    if (!selectedIntervention || selectedIntervention.status === newStatus) return;
-    updateInterventionStatus(selectedIntervention.id, newStatus, statusNote);
-    setStatusNote("");
-  };
-
   const startEditing = () => {
-    if (!selectedIntervention) return;
-    setEditTitle(selectedIntervention.title);
-    setEditTargetDate(selectedIntervention.targetDate);
-    setEditPriority(selectedIntervention.priority);
+    if (!drawerIntervention) return;
+    setEditTitle(drawerIntervention.title);
+    setEditTargetDate(drawerIntervention.targetDate);
+    setEditPriority(drawerIntervention.priority);
     setIsEditing(true);
   };
 
   const saveEdits = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedIntervention || editTitle.trim().length < 6 || !editTargetDate) return;
-    updateInterventionDetails(selectedIntervention.id, {
+    if (!drawerIntervention || editTitle.trim().length < 6 || !editTargetDate)
+      return;
+    updateInterventionDetails(drawerIntervention.id, {
       title: editTitle.trim(),
       targetDate: editTargetDate,
       priority: editPriority,
@@ -191,20 +184,20 @@ function InterventionTrackingContent() {
   };
 
   const startReassign = () => {
-    if (!selectedIntervention) return;
-    setReassignChoice(selectedIntervention.ownerName);
+    if (!drawerIntervention) return;
+    setReassignChoice(drawerIntervention.ownerName);
     setIsReassigning(true);
   };
 
   const saveReassign = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedIntervention || !reassignChoice) return;
-    const deptDean = selectedDepartment?.department.deanName;
+    if (!drawerIntervention || !reassignChoice) return;
+    const deptDean = drawerDepartment?.department.deanName;
     const role =
       reassignChoice === deptDean
-        ? `Dean, ${selectedDepartment?.department.name}`
+        ? `Dean, ${drawerDepartment?.department.name}`
         : "Institutional Support Team";
-    reassignInterventionOwner(selectedIntervention.id, reassignChoice, role);
+    reassignInterventionOwner(drawerIntervention.id, reassignChoice, role);
     setIsReassigning(false);
   };
 
@@ -216,162 +209,165 @@ function InterventionTrackingContent() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
             Intervention Tracking
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Monitor coordinated actions across departments, update status, reassign ownership, and record progress notes.
+          <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
+            Monitor assigned departmental actions, update status inline, or click any row for full history.
           </p>
         </div>
 
         {activeRole !== "vc" && (
-          <Link
-            href="/interventions/new"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0f2140] px-4 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-[#173058]"
+          <button
+            type="button"
+            onClick={() => openCreateModal()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#032D42] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#063c57]"
           >
-            <FilePlus2 className="h-4 w-4 text-teal-300" />
+            <FilePlus2 className="h-3.5 w-3.5 text-[#84E774]" />
             New Intervention
-          </Link>
+          </button>
         )}
       </div>
 
-      {/* Live Status Summary Strip */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {/* 4 Clean Summary Filter Cards */}
+      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <button
           type="button"
-          onClick={() => setStatusFilter("active")}
-          className={`rounded-xl border p-3.5 text-left transition ${
-            statusFilter === "active"
-              ? "border-[#0f2140] bg-[#0f2140] text-white"
+          onClick={() => setStatusFilter("all")}
+          className={`rounded-2xl border p-4 text-left transition ${
+            statusFilter === "all"
+              ? "border-[#032D42] bg-[#032D42] text-white shadow-xs"
               : "border-slate-200 bg-white hover:border-slate-300"
           }`}
         >
-          <p className="text-[11px] font-medium opacity-80">Active</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
-            {institutionalSummary.activeInterventionsCount}
+          <p className="text-[11px] font-semibold uppercase opacity-75">
+            Total Tracked
           </p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">
+            {interventions.length}
+          </p>
+          <p className="mt-0.5 text-[11px] opacity-75">All recorded actions</p>
         </button>
 
         <button
           type="button"
           onClick={() => setStatusFilter("Pending")}
-          className={`rounded-xl border p-3.5 text-left transition ${
+          className={`rounded-2xl border p-4 text-left transition ${
             statusFilter === "Pending"
-              ? "border-[#0f2140] bg-[#0f2140] text-white"
+              ? "border-[#032D42] bg-[#032D42] text-white shadow-xs"
               : "border-slate-200 bg-white hover:border-slate-300"
           }`}
         >
-          <p className="text-[11px] font-medium opacity-80">Pending</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
+          <p className="text-[11px] font-semibold uppercase opacity-75">
+            Pending / Open
+          </p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">
             {institutionalSummary.pendingInterventionsCount}
           </p>
+          <p className="mt-0.5 text-[11px] opacity-75">Awaiting kickoff</p>
         </button>
 
         <button
           type="button"
           onClick={() => setStatusFilter("In Progress")}
-          className={`rounded-xl border p-3.5 text-left transition ${
+          className={`rounded-2xl border p-4 text-left transition ${
             statusFilter === "In Progress"
-              ? "border-[#0f2140] bg-[#0f2140] text-white"
+              ? "border-[#032D42] bg-[#032D42] text-white shadow-xs"
               : "border-slate-200 bg-white hover:border-slate-300"
           }`}
         >
-          <p className="text-[11px] font-medium opacity-80">In Progress / Review</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
+          <p className="text-[11px] font-semibold uppercase opacity-75">
+            In Progress / Review
+          </p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">
             {institutionalSummary.inProgressInterventionsCount}
           </p>
+          <p className="mt-0.5 text-[11px] opacity-75">Active responses</p>
         </button>
 
         <button
           type="button"
           onClick={() => setStatusFilter("Completed")}
-          className={`rounded-xl border p-3.5 text-left transition ${
+          className={`rounded-2xl border p-4 text-left transition ${
             statusFilter === "Completed"
-              ? "border-teal-700 bg-teal-700 text-white"
+              ? "border-teal-700 bg-teal-700 text-white shadow-xs"
               : "border-slate-200 bg-white hover:border-slate-300"
           }`}
         >
-          <p className="text-[11px] font-medium opacity-80">Completed</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
+          <p className="text-[11px] font-semibold uppercase opacity-75">
+            Completed
+          </p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">
             {institutionalSummary.completedInterventionsCount}
           </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatusFilter("overdue")}
-          className={`rounded-xl border p-3.5 text-left transition ${
-            statusFilter === "overdue"
-              ? "border-rose-700 bg-rose-700 text-white"
-              : "border-rose-200 bg-rose-50/70 text-rose-900 hover:border-rose-300"
-          }`}
-        >
-          <p className="text-[11px] font-medium opacity-80">Overdue</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
-            {institutionalSummary.overdueInterventionsCount}
-          </p>
+          <p className="mt-0.5 text-[11px] opacity-75">Closed actions</p>
         </button>
       </section>
 
-      {/* Filter Bar */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="grid gap-3 md:grid-cols-12">
-          <div className="relative md:col-span-4">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search ID, title, owner, or department…"
-              aria-label="Search interventions"
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
-            />
+      {/* Main Full-Width Table Container */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-sm font-semibold text-slate-900">
+              All Interventions ({filteredInterventions.length})
+            </h2>
+            {institutionalSummary.overdueInterventionsCount > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setStatusFilter(
+                    statusFilter === "overdue" ? "all" : "overdue",
+                  )
+                }
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                  statusFilter === "overdue"
+                    ? "border-rose-700 bg-rose-700 text-white"
+                    : "border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100"
+                }`}
+              >
+                <AlertTriangle className="h-3 w-3" />
+                {institutionalSummary.overdueInterventionsCount} Overdue
+              </button>
+            )}
           </div>
 
-          <div className="md:col-span-3">
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as FilterStatus)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-teal-600 focus:outline-none"
-            >
-              <option value="all">All Statuses ({interventions.length})</option>
-              <option value="active">Active Only</option>
-              <option value="Pending">Pending</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Under Review">Under Review</option>
-              <option value="Completed">Completed</option>
-              <option value="overdue">Overdue Only</option>
-            </select>
-          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search actions or owners…"
+                aria-label="Search interventions"
+                className="w-44 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:w-52"
+              />
+            </div>
 
-          <div className="md:col-span-3">
             <select
               aria-label="Filter by department"
               value={departmentFilter}
               disabled={deanOnlyFilter && activeRole === "dean"}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 disabled:bg-slate-100 focus:border-teal-600 focus:outline-none"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 disabled:bg-slate-100 focus:border-teal-600 focus:outline-none"
             >
               <option value="all">All Departments</option>
               {departmentSummaries.map((s) => (
                 <option key={s.department.id} value={s.department.id}>
-                  {s.department.name}
+                  {s.department.code} — {s.department.name}
                 </option>
               ))}
             </select>
-          </div>
 
-          <div className="flex items-center justify-end gap-2 md:col-span-2">
             {activeRole === "dean" && (
               <button
                 type="button"
                 onClick={() => setDeanFilterOverride(!deanOnlyFilter)}
-                className={`rounded-lg border px-2.5 py-2 text-xs font-medium ${
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
                   deanOnlyFilter
                     ? "border-teal-700 bg-teal-50 text-teal-800"
                     : "border-slate-200 text-slate-600"
@@ -380,225 +376,314 @@ function InterventionTrackingContent() {
                 My Dept
               </button>
             )}
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
-            >
-              Reset
-            </button>
+
+            {(statusFilter !== "all" ||
+              departmentFilter !== "all" ||
+              searchQuery) && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Reset
+              </button>
+            )}
           </div>
         </div>
+
+        {filteredInterventions.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              title="No interventions match the selected filters"
+              description="Reset filters or create a new coordinated action."
+              actionLabel="Show all interventions"
+              onAction={resetAllFilters}
+              icon={<ClipboardCheck className="h-5 w-5" />}
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                <tr>
+                  <th className="px-5 py-3">Action</th>
+                  <th className="px-4 py-3">Department</th>
+                  <th className="px-4 py-3">Owner</th>
+                  <th className="px-4 py-3">Target Date</th>
+                  <th className="px-4 py-3">Priority</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredInterventions.map((inv) => {
+                  const dept = departmentSummaries.find(
+                    (d) => d.department.id === inv.departmentId,
+                  );
+                  const overdue = isInterventionOverdue(inv);
+                  return (
+                    <tr
+                      key={inv.id}
+                      onClick={() => openDrawer(inv.id)}
+                      className="cursor-pointer transition hover:bg-slate-50"
+                    >
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-slate-900">
+                          {inv.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          {inv.id} • Updated {inv.updatedAt}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-700">
+                        {dept?.department.name ?? inv.departmentId}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <p className="font-medium text-slate-800">
+                          {inv.ownerName}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {inv.ownerRole}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 tabular-nums">
+                        <span
+                          className={
+                            overdue
+                              ? "font-semibold text-rose-700"
+                              : "text-slate-600"
+                          }
+                        >
+                          {inv.targetDate}
+                        </span>
+                        {overdue && (
+                          <span className="ml-1.5 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                            Overdue
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <PriorityBadge priority={inv.priority} />
+                      </td>
+                      <td
+                        className="px-4 py-3.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {activeRole !== "vc" ? (
+                          <select
+                            aria-label={`Status for ${inv.id}`}
+                            value={inv.status}
+                            onChange={(e) =>
+                              updateInterventionStatus(
+                                inv.id,
+                                e.target.value as InterventionStatus,
+                              )
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 focus:border-teal-600 focus:outline-none"
+                          >
+                            {STATUS_OPTIONS.map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <InterventionStatusBadge
+                            status={inv.status}
+                            overdue={overdue}
+                          />
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDrawer(inv.id);
+                          }}
+                          aria-label={`Inspect ${inv.id}`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
-      {/* Master-Detail Tracking Workspace */}
-      {filteredInterventions.length === 0 ? (
-        <EmptyState
-          title="No interventions match the selected filters"
-          description="Try clearing the status or department filter, or create a new coordinated intervention."
-          actionLabel="Show all interventions"
-          onAction={resetAllFilters}
-          icon={<ClipboardCheck className="h-5 w-5" />}
-        />
-      ) : (
-        <div className="grid gap-5 lg:grid-cols-12">
-          {/* Left: Intervention List */}
-          <div className="space-y-2.5 lg:col-span-5">
-            {filteredInterventions.map((inv) => {
-              const dept = departmentSummaries.find(
-                (d) => d.department.id === inv.departmentId,
-              );
-              const overdue = isInterventionOverdue(inv);
-              const isSelected = selectedIntervention?.id === inv.id;
-
-              return (
-                <button
-                  key={inv.id}
-                  type="button"
-                  onClick={() => handleSelectIntervention(inv.id)}
-                  className={`w-full rounded-xl border p-4 text-left transition ${
-                    isSelected
-                      ? "border-[#0f2140] bg-white ring-2 ring-[#0f2140]/15"
-                      : "border-slate-200 bg-white hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-semibold text-slate-500">
-                      {inv.id} • {dept?.department.code ?? inv.departmentId}
-                    </span>
-                    <InterventionStatusBadge status={inv.status} overdue={overdue} />
-                  </div>
-
-                  <h2 className="mt-1.5 text-sm font-semibold text-slate-900">
-                    {inv.title}
+      {/* Fast Slide-Over Detail Drawer */}
+      {drawerIntervention && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="drawer-title"
+        >
+          <div
+            className="flex-1"
+            onClick={() => setDrawerInterventionId(null)}
+          />
+          <aside className="flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                    {drawerIntervention.id}
+                  </span>
+                  <PriorityBadge priority={drawerIntervention.priority} />
+                  <InterventionStatusBadge
+                    status={drawerIntervention.status}
+                    overdue={isInterventionOverdue(drawerIntervention)}
+                  />
+                </div>
+                {!isEditing ? (
+                  <h2
+                    id="drawer-title"
+                    className="mt-2 text-lg font-semibold text-slate-900"
+                  >
+                    {drawerIntervention.title}
                   </h2>
+                ) : null}
+              </div>
 
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                    <span>Owner: {inv.ownerName}</span>
-                    <span
-                      className={`inline-flex items-center gap-1 ${
-                        overdue ? "font-semibold text-rose-700" : ""
-                      }`}
-                    >
-                      <Clock className="h-3 w-3" />
-                      Target: {inv.targetDate}
-                    </span>
-                  </div>
+              <div className="flex items-center gap-1.5">
+                {activeRole === "registrar" && !isEditing && (
+                  <button
+                    type="button"
+                    onClick={startEditing}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Edit
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDrawerInterventionId(null)}
+                  aria-label="Close drawer"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
                 </button>
-              );
-            })}
-          </div>
+              </div>
+            </div>
 
-          {/* Right: Selected Intervention Detail & Actions */}
-          {selectedIntervention && (
-            <section
-              aria-label="Intervention Details"
-              className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7"
-            >
-              {/* Top Title + Badges */}
-              <div className="border-b border-slate-100 pb-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                      {selectedIntervention.id}
-                    </span>
-                    <PriorityBadge priority={selectedIntervention.priority} />
-                    <InterventionStatusBadge
-                      status={selectedIntervention.status}
-                      overdue={isInterventionOverdue(selectedIntervention)}
+            <div className="mt-4 flex-1 space-y-5">
+              {isEditing && (
+                <form
+                  onSubmit={saveEdits}
+                  className="space-y-3 rounded-xl bg-slate-50 p-4"
+                >
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Title
+                    </label>
+                    <input
+                      type="text"
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      required
+                      minLength={6}
                     />
                   </div>
-
-                  {activeRole === "registrar" && !isEditing && (
-                    <button
-                      type="button"
-                      onClick={startEditing}
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                      Edit
-                    </button>
-                  )}
-                </div>
-
-                {isEditing ? (
-                  <form onSubmit={saveEdits} className="mt-3 space-y-3 rounded-lg bg-slate-50 p-3.5">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700">
-                        Title
+                        Priority
+                      </label>
+                      <select
+                        value={editPriority}
+                        onChange={(e) =>
+                          setEditPriority(e.target.value as InterventionPriority)
+                        }
+                        className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Standard">Standard</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Target Date
                       </label>
                       <input
-                        type="text"
-                        value={editTitle}
-                        onChange={(e) => setEditTitle(e.target.value)}
+                        type="date"
+                        value={editTargetDate}
+                        onChange={(e) => setEditTargetDate(e.target.value)}
                         className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                         required
-                        minLength={6}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Priority
-                        </label>
-                        <select
-                          value={editPriority}
-                          onChange={(e) =>
-                            setEditPriority(e.target.value as InterventionPriority)
-                          }
-                          className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                        >
-                          <option value="High">High</option>
-                          <option value="Medium">Medium</option>
-                          <option value="Standard">Standard</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Target Date
-                        </label>
-                        <input
-                          type="date"
-                          value={editTargetDate}
-                          onChange={(e) => setEditTargetDate(e.target.value)}
-                          className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                          required
-                        />
-                      </div>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setIsEditing(false)}
-                        className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        className="rounded-md bg-[#0f2140] px-3 py-1 text-xs font-medium text-white"
-                      >
-                        Save Changes
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <h2 className="mt-2.5 text-lg font-semibold text-slate-900">
-                    {selectedIntervention.title}
-                  </h2>
-                )}
-
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                  {selectedDepartment && (
-                    <span>
-                      Department:{" "}
-                      <Link
-                        href={`/departments/${selectedDepartment.department.id}`}
-                        className="font-semibold text-teal-700 hover:underline"
-                      >
-                        {selectedDepartment.department.name}
-                      </Link>
-                    </span>
-                  )}
-                  <span>Created: {selectedIntervention.createdAt}</span>
-                  <span>Target: {selectedIntervention.targetDate}</span>
-                </div>
-
-                {isInterventionOverdue(selectedIntervention) && (
-                  <div className="mt-3 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-rose-700" />
-                    <span>
-                      Target date ({selectedIntervention.targetDate}) has passed relative to the Dec 12, 2026 review cycle. Follow up with {selectedIntervention.ownerName}.
-                    </span>
                   </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditing(false)}
+                      className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-md bg-[#032D42] px-3 py-1 text-xs font-medium text-white"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                {drawerDepartment && (
+                  <span>
+                    Department:{" "}
+                    <Link
+                      href={`/departments/${drawerDepartment.department.id}`}
+                      onClick={() => setDrawerInterventionId(null)}
+                      className="font-semibold text-teal-700 hover:underline"
+                    >
+                      {drawerDepartment.department.name}
+                    </Link>
+                  </span>
                 )}
+                <span>Target: {drawerIntervention.targetDate}</span>
               </div>
 
-              {/* Concern & Intended Action */}
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-lg bg-slate-50 p-3.5 text-xs">
-                  <p className="font-semibold text-slate-900">Concern Addressed</p>
-                  <p className="mt-1.5 leading-relaxed text-slate-700">
-                    {selectedIntervention.concernSummary}
+                <div className="rounded-xl bg-slate-50 p-3.5 text-xs">
+                  <p className="font-semibold text-slate-900">
+                    Concern Addressed
+                  </p>
+                  <p className="mt-1 leading-relaxed text-slate-600">
+                    {drawerIntervention.concernSummary}
                   </p>
                 </div>
-                <div className="rounded-lg bg-slate-50 p-3.5 text-xs">
-                  <p className="font-semibold text-slate-900">Intended Action</p>
-                  <p className="mt-1.5 leading-relaxed text-slate-700">
-                    {selectedIntervention.intendedAction}
+                <div className="rounded-xl bg-slate-50 p-3.5 text-xs">
+                  <p className="font-semibold text-slate-900">
+                    Intended Action
+                  </p>
+                  <p className="mt-1 leading-relaxed text-slate-600">
+                    {drawerIntervention.intendedAction}
                   </p>
                 </div>
               </div>
 
-              {/* Ownership Block */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3.5 text-xs">
+              {/* Owner + Reassign */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 text-xs">
                 <div>
                   <span className="text-slate-500">Assigned Owner</span>
-                  <p className="mt-0.5 font-semibold text-slate-900">
-                    {selectedIntervention.ownerName}
+                  <p className="font-semibold text-slate-900">
+                    {drawerIntervention.ownerName}
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    {selectedIntervention.ownerRole}
+                    {drawerIntervention.ownerRole}
                   </p>
                 </div>
 
@@ -609,21 +694,24 @@ function InterventionTrackingContent() {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
                     <UserCog className="h-3.5 w-3.5" />
-                    Reassign Owner
+                    Reassign
                   </button>
                 )}
 
                 {isReassigning && (
-                  <form onSubmit={saveReassign} className="flex flex-wrap items-center gap-2">
+                  <form
+                    onSubmit={saveReassign}
+                    className="flex flex-wrap items-center gap-2"
+                  >
                     <select
                       aria-label="Select new owner"
                       value={reassignChoice}
                       onChange={(e) => setReassignChoice(e.target.value)}
                       className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                     >
-                      {selectedDepartment && (
-                        <option value={selectedDepartment.department.deanName}>
-                          {selectedDepartment.department.deanName} (Dept Dean)
+                      {drawerDepartment && (
+                        <option value={drawerDepartment.department.deanName}>
+                          {drawerDepartment.department.deanName} (Dept Dean)
                         </option>
                       )}
                       {SUPPORT_TEAM_OWNERS.map((team) => (
@@ -634,7 +722,7 @@ function InterventionTrackingContent() {
                     </select>
                     <button
                       type="submit"
-                      className="rounded-lg bg-[#0f2140] px-3 py-1.5 text-xs font-medium text-white"
+                      className="rounded-lg bg-[#032D42] px-3 py-1.5 text-xs font-medium text-white"
                     >
                       Save
                     </button>
@@ -649,85 +737,72 @@ function InterventionTrackingContent() {
                 )}
               </div>
 
-              {/* Status Update Controls */}
+              {/* Quick Status Transition */}
               {activeRole !== "vc" && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold tracking-wide text-slate-800 uppercase">
-                      Update Progress &amp; Status
-                    </h3>
-                    {selectedIntervention.status !== "Completed" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {STATUS_OPTIONS.map((opt) => (
                       <button
+                        key={opt}
                         type="button"
-                        onClick={() => handleStatusChange("Completed")}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-teal-800"
+                        disabled={drawerIntervention.status === opt}
+                        onClick={() =>
+                          updateInterventionStatus(drawerIntervention.id, opt)
+                        }
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                          drawerIntervention.status === opt
+                            ? "border-[#032D42] bg-[#032D42] text-white"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                        }`}
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Mark Completed
+                        {opt}
                       </button>
-                    )}
+                    ))}
                   </div>
-
-                  <div className="mt-3">
-                    <input
-                      type="text"
-                      value={statusNote}
-                      onChange={(e) => setStatusNote(e.target.value)}
-                      placeholder="Optional note when changing status (e.g., 'Confirmed extra triage hours with Dean')…"
-                      aria-label="Optional status transition note"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {STATUS_OPTIONS.map((statusOpt) => {
-                      const isCurrent = selectedIntervention.status === statusOpt;
-                      return (
-                        <button
-                          key={statusOpt}
-                          type="button"
-                          disabled={isCurrent}
-                          onClick={() => handleStatusChange(statusOpt)}
-                          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                            isCurrent
-                              ? "border-[#0f2140] bg-[#0f2140] text-white"
-                              : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                          }`}
-                        >
-                          {statusOpt}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {drawerIntervention.status !== "Completed" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateInterventionStatus(
+                          drawerIntervention.id,
+                          "Completed",
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Complete
+                    </button>
+                  )}
                 </div>
               )}
 
-              {/* Add Standalone Progress Note */}
+              {/* Post Progress Note */}
               <form onSubmit={handleAddNote} className="space-y-2">
                 <label
-                  htmlFor="progress-note-input"
+                  htmlFor="drawer-note-input"
                   className="flex items-center gap-1.5 text-xs font-semibold text-slate-800"
                 >
                   <MessageSquarePlus className="h-3.5 w-3.5 text-teal-700" />
                   Add Progress Note
                 </label>
-                <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex gap-2">
                   <input
-                    id="progress-note-input"
+                    id="drawer-note-input"
                     type="text"
                     value={noteInput}
                     onChange={(e) => {
                       setNoteInput(e.target.value);
                       if (noteError) setNoteError(null);
                     }}
-                    placeholder="Record departmental update, milestone completion, or review note…"
-                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+                    placeholder="Record update or milestone…"
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#0f2140] px-4 py-2 text-xs font-medium text-white hover:bg-[#173058]"
+                    className="rounded-lg bg-[#032D42] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#063c57]"
                   >
-                    Post Note
+                    Post
                   </button>
                 </div>
                 {noteError && (
@@ -735,88 +810,81 @@ function InterventionTrackingContent() {
                 )}
               </form>
 
-              {/* Progress Notes & Audit History Tabs */}
+              {/* Notes & History */}
               <div>
                 <div className="flex border-b border-slate-200 text-xs font-medium">
                   <button
                     type="button"
                     onClick={() => setActiveTab("notes")}
-                    className={`border-b-2 px-4 py-2 ${
+                    className={`border-b-2 px-3 py-2 ${
                       activeTab === "notes"
-                        ? "border-[#0f2140] text-[#0f2140]"
-                        : "border-transparent text-slate-500 hover:text-slate-800"
+                        ? "border-[#032D42] text-[#032D42]"
+                        : "border-transparent text-slate-500"
                     }`}
                   >
-                    Progress Notes ({selectedIntervention.progressNotes.length})
+                    Progress Notes ({drawerIntervention.progressNotes.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab("history")}
-                    className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-2 ${
+                    className={`inline-flex items-center gap-1 border-b-2 px-3 py-2 ${
                       activeTab === "history"
-                        ? "border-[#0f2140] text-[#0f2140]"
-                        : "border-transparent text-slate-500 hover:text-slate-800"
+                        ? "border-[#032D42] text-[#032D42]"
+                        : "border-transparent text-slate-500"
                     }`}
                   >
                     <History className="h-3.5 w-3.5" />
-                    Audit History ({selectedIntervention.history.length})
+                    Audit History ({drawerIntervention.history.length})
                   </button>
                 </div>
 
-                {activeTab === "notes" ? (
-                  <div className="mt-3 space-y-2.5">
-                    {[...selectedIntervention.progressNotes]
-                      .reverse()
-                      .map((note) => (
-                        <div
-                          key={note.id}
-                          className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-semibold text-slate-900">
-                              {note.authorName}{" "}
-                              <span className="font-normal text-slate-500">
-                                ({note.authorRole})
+                <div className="mt-3 space-y-2.5">
+                  {activeTab === "notes"
+                    ? [...drawerIntervention.progressNotes]
+                        .reverse()
+                        .map((note) => (
+                          <div
+                            key={note.id}
+                            className="rounded-xl bg-slate-50 p-3 text-xs"
+                          >
+                            <div className="flex justify-between gap-2">
+                              <span className="font-semibold text-slate-900">
+                                {note.authorName}
                               </span>
-                            </span>
-                            <span className="text-[11px] text-slate-500">
-                              {note.createdAt}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 leading-relaxed text-slate-700">
-                            {note.content}
-                          </p>
-                        </div>
-                      ))}
-                  </div>
-                ) : (
-                  <div className="mt-3 space-y-2">
-                    {[...selectedIntervention.history]
-                      .reverse()
-                      .map((entry) => (
-                        <div
-                          key={entry.id}
-                          className="flex items-start justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5 text-xs"
-                        >
-                          <div>
-                            <p className="font-semibold text-slate-900">
-                              {entry.action}
-                            </p>
-                            <p className="mt-0.5 text-slate-600">{entry.details}</p>
-                            <p className="mt-0.5 text-[11px] text-slate-400">
-                              {entry.actor}
+                              <span className="text-[11px] text-slate-400">
+                                {note.createdAt}
+                              </span>
+                            </div>
+                            <p className="mt-1 leading-relaxed text-slate-700">
+                              {note.content}
                             </p>
                           </div>
-                          <span className="shrink-0 text-[11px] text-slate-500">
-                            {entry.timestamp}
-                          </span>
-                        </div>
-                      ))}
-                  </div>
-                )}
+                        ))
+                    : [...drawerIntervention.history]
+                        .reverse()
+                        .map((entry) => (
+                          <div
+                            key={entry.id}
+                            className="flex items-start justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs"
+                          >
+                            <div>
+                              <p className="font-semibold text-slate-900">
+                                {entry.action}
+                              </p>
+                              <p className="text-slate-600">{entry.details}</p>
+                              <p className="text-[11px] text-slate-400">
+                                {entry.actor}
+                              </p>
+                            </div>
+                            <span className="shrink-0 text-[11px] text-slate-400">
+                              {entry.timestamp}
+                            </span>
+                          </div>
+                        ))}
+                </div>
               </div>
-            </section>
-          )}
+            </div>
+          </aside>
         </div>
       )}
     </div>
@@ -827,8 +895,8 @@ export default function InterventionTrackingPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-          Loading intervention tracking workspace…
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+          Loading interventions…
         </div>
       }
     >
